@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دفتر — كتب تلوين عربية للأطفال</title>
+<style>
+  :root{
+    --coral:#FF6B57; --dark:#2D3142; --teal:#2A9D8F; --amber:#F4A261;
+    --bg:#FAF6EF; --card:#FFFFFF; --muted:#6B7280; --line:#E7E2D8;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:"Segoe UI", Tahoma, Arial, sans-serif; background:var(--bg); color:var(--dark); line-height:1.6;}
+  header{background:var(--dark); padding:28px 16px; text-align:center;}
+  header img{height:120px; width:auto;}
+  header p{color:#E5E7EB; margin-top:8px; font-size:15px;}
+  .wrap{max-width:1000px; margin:0 auto; padding:24px 16px 60px;}
+  .intro{text-align:center; margin-bottom:24px;}
+  .intro h1{font-size:22px; margin-bottom:6px;}
+  .intro p{color:var(--muted); font-size:14px;}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:18px;}
+  .card{background:var(--card); border-radius:16px; overflow:hidden; box-shadow:0 2px 10px rgba(45,49,66,.08); display:flex; flex-direction:column;}
+  .card img.cover{width:100%; aspect-ratio:3/4; object-fit:cover; display:block; background:#fff;}
+  .body{padding:14px; display:flex; flex-direction:column; gap:10px; flex:1;}
+  .body h2{font-size:17px;}
+  .meta{font-size:12.5px; color:var(--muted);}
+  .files{margin-top:auto; display:flex; flex-direction:column; gap:10px;}
+  .fgroup{border:1px solid var(--line); border-radius:12px; padding:8px;}
+  .fgroup .flabel{font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px;}
+  .row{display:flex; gap:6px;}
+  a.btn, button.btn{flex:1; text-align:center; text-decoration:none; border:none; cursor:pointer;
+    padding:8px 4px; border-radius:9px; font-size:12.5px; font-family:inherit; font-weight:600; transition:opacity .15s;}
+  a.btn:hover, button.btn:hover{opacity:.85;}
+  .open{background:var(--coral); color:#fff;}
+  .openfull{background:var(--dark); color:#fff;}
+  .copy{background:#EDEBE4; color:var(--dark);}
+  .share{background:var(--teal); color:#fff;}
+  .soon{background:#EDEBE4; color:var(--muted); text-align:center; padding:9px; border-radius:10px; font-size:13px;}
+  .badge{display:inline-block; background:var(--amber); color:#fff; font-size:11px; border-radius:20px; padding:2px 10px; margin-bottom:2px;}
+  footer{text-align:center; color:var(--muted); font-size:12.5px; padding:20px;}
+  .toast{position:fixed; bottom:24px; right:50%; transform:translateX(50%); background:var(--dark); color:#fff;
+    padding:10px 20px; border-radius:30px; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none;}
+</style>
+</head>
+<body>
+<header>
+  <img src="assets/logo.png" alt="دفتر">
+  <p>كتب تلوين عربية جاهزة للطباعة — كل كتاب فيه 12 لوحة ملوّنة و12 صفحة تلوين</p>
+</header>
+<div class="wrap">
+  <div class="intro">
+    <h1>اختار الكتاب وشاركه مع العميل</h1>
+    <p>افتح العينة أو الكتاب الكامل، انسخ الرابط، أو ابعته على واتساب مباشرة من هنا.</p>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<footer>دفتر — كتب تلوين وملازم</footer>
+<div class="toast" id="toast">تم نسخ الرابط</div>
+<script>
+const BOOKS = [
+  {slug:"farm",    name:"حيوانات المزرعة"},
+  {slug:"sea",     name:"تحت البحر"},
+  {slug:"dino",    name:"عالم الديناصورات"},
+  {slug:"cars",    name:"عربيات ومركبات"},
+  {slug:"space",   name:"رحلة إلى الفضاء"},
+  {slug:"fruits",  name:"فواكه وخضار"},
+  {slug:"insects", name:"حشرات الحديقة"},
+  {slug:"letters", name:"حروف الهجاء", soon:true}
+];
+const base = location.href.replace(/[^/]*$/, "");
+const grid = document.getElementById("grid");
+const toast = document.getElementById("toast");
+function showToast(msg){ toast.textContent = msg; toast.style.opacity = 1; setTimeout(()=>toast.style.opacity=0, 1800); }
+function copyLink(url){
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(()=>showToast("تم نسخ الرابط"));
+  } else {
+    const t = document.createElement("textarea"); t.value = url; document.body.appendChild(t);
+    t.select(); document.execCommand("copy"); t.remove(); showToast("تم نسخ الرابط");
+  }
+}
+function group(label, url, openClass, waText){
+  const wa = "https://wa.me/?text=" + encodeURIComponent(waText + "\n" + url);
+  return '<div class="fgroup"><div class="flabel">' + label + '</div><div class="row">' +
+    '<a class="btn ' + openClass + '" href="' + url + '" target="_blank">فتح</a>' +
+    '<button class="btn copy" data-url="' + url + '">نسخ الرابط</button>' +
+    '<a class="btn share" href="' + wa + '" target="_blank">واتساب</a>' +
+    '</div></div>';
+}
+BOOKS.forEach(b=>{
+  const card = document.createElement("div"); card.className = "card";
+  let files;
+  if (b.soon){
+    files = '<div class="soon">هيتضاف قريب</div>';
+  } else {
+    const sampleUrl = base + "samples/" + b.slug + ".pdf";
+    const bookUrl = base + "books/" + b.slug + ".pdf";
+    files =
+      group("العينة المجانية", sampleUrl, "open", "عينة مجانية من كتاب " + b.name + " (دفتر):") +
+      group("الكتاب الكامل", bookUrl, "openfull", "كتاب " + b.name + " كامل (دفتر):");
+  }
+  card.innerHTML =
+    '<img class="cover" src="assets/covers/' + b.slug + '.jpg" alt="' + b.name + '">' +
+    '<div class="body">' +
+      (b.soon ? '<span class="badge">قريبًا</span>' : '') +
+      '<h2>' + b.name + '</h2>' +
+      '<div class="meta">12 لوحة ملوّنة + 12 صفحة تلوين · PDF جاهز للطباعة</div>' +
+      '<div class="files">' + files + '</div>' +
+    '</div>';
+  grid.appendChild(card);
+});
+grid.addEventListener("click", e=>{
+  const btn = e.target.closest("button.copy");
+  if (btn) copyLink(btn.dataset.url);
+});
+</script>
+</body>
+</html>
