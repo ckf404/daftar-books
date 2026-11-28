@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دفتر — تجهيز نسخة للعميل</title>
+<style>
+  :root{--coral:#FF6B57;--dark:#2D3142;--teal:#2A9D8F;--bg:#FAF6EF;--muted:#6B7280;--line:#E7E2D8;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--dark);line-height:1.6;}
+  header{background:var(--dark);padding:20px 16px;text-align:center;}
+  header img{height:70px;background:#FAF6EF;border-radius:14px;padding:8px 18px;}
+  .wrap{max-width:520px;margin:0 auto;padding:20px 16px 60px;}
+  h1{font-size:20px;margin-bottom:4px;}
+  .sub{color:var(--muted);font-size:13.5px;margin-bottom:16px;}
+  label{display:block;font-weight:700;font-size:14px;margin:14px 0 5px;}
+  input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;background:#fff;}
+  .hint{font-size:12px;color:var(--muted);margin-top:3px;}
+  .chk{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;}
+  .chk input{width:auto;}
+  button{width:100%;margin-top:14px;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;color:#fff;}
+  #go{background:var(--coral);margin-top:20px;}
+  #share{background:var(--teal);} #dl{background:var(--dark);}
+  button:disabled{opacity:.5;}
+  #status{margin-top:14px;font-size:14px;color:var(--muted);text-align:center;}
+  #result{display:none;}
+  a.back{display:block;text-align:center;margin-top:24px;color:var(--muted);font-size:13px;}
+</style>
+</head>
+<body>
+<header><img src="assets/logo.png" alt="دفتر"></header>
+<div class="wrap">
+  <h1>تجهيز نسخة للعميل</h1>
+  <p class="sub">اختار الكتاب، اكتب بيانات العميل، ويطلعلك ملف PDF جاهز عليه اسمه ورقمه وعلامة مائية على كل صفحة.</p>
+  <label for="book">الكتاب</label>
+  <select id="book">
+    <option value="farm">حيوانات المزرعة</option>
+    <option value="sea">تحت البحر</option>
+    <option value="dino">عالم الديناصورات</option>
+    <option value="cars">عربيات ومركبات</option>
+    <option value="space">رحلة إلى الفضاء</option>
+    <option value="fruits">فواكه وخضار</option>
+    <option value="insects">حشرات الحديقة</option>
+  </select>
+  <label for="name">اسم العميل</label>
+  <input id="name" type="text" placeholder="مثال: أحمد محمد" autocomplete="off">
+  <label for="phone">رقم العميل</label>
+  <input id="phone" type="tel" inputmode="tel" placeholder="مثال: 01012345678" autocomplete="off">
+  <label for="wm">نص العلامة المائية</label>
+  <input id="wm" type="text" placeholder="لو سبته فاضي هتتكتب بيانات العميل">
+  <div class="hint">بتتكرر بشكل مائل خفيف على كل صفحة.</div>
+  <label class="chk"><input type="checkbox" id="foot" checked> اكتب الاسم والرقم في سطر أسفل كل صفحة</label>
+  <label for="src">النسخة</label>
+  <select id="src"><option value="books">الكتاب الكامل</option><option value="samples">العينة</option></select>
+  <button id="go">جهّز الملف</button>
+  <div id="status"></div>
+  <div id="result">
+    <button id="share">إرسال على واتساب</button>
+    <button id="dl">تحميل الملف</button>
+  </div>
+  <a class="back" href="./">رجوع للكتب</a>
+</div>
+<script src="pdf-lib.min.js"></script><script></script>
+<script>
+const $ = id => document.getElementById(id);
+const AR = "٠١٢٣٤٥٦٧٨٩", toWestern = s => s.replace(/[٠-٩]/g, d => AR.indexOf(d));
+let outBlob = null, outName = "";
+
+function makeStamp(w, h, wmText, footText){
+  // Render Arabic-safe text with the browser's own shaping, then embed as PNG.
+  const sc = 1.5, c = document.createElement("canvas");
+  c.width = Math.round(w*sc); c.height = Math.round(h*sc);
+  const x = c.getContext("2d"); x.direction = "rtl"; x.textAlign = "center"; x.textBaseline = "middle";
+  const fs = Math.max(26, Math.min(w, h) * 0.05) * sc;
+  x.font = "700 " + fs + "px Tahoma, 'Segoe UI', Arial, sans-serif";
+  x.fillStyle = "rgba(90,90,90,0.16)";
+  const tw = Math.max(x.measureText(wmText).width, 1), stepX = tw + fs*2.2, stepY = fs*4.2;
+  x.save(); x.translate(c.width/2, c.height/2); x.rotate(-Math.PI/6);
+  const R = Math.hypot(c.width, c.height);
+  let row = 0;
+  for (let y = -R; y < R; y += stepY, row++){
+    for (let xx = -R + (row%2 ? stepX/2 : 0); xx < R; xx += stepX) x.fillText(wmText, xx, y);
+  }
+  x.restore();
+  if (footText){
+    const ffs = Math.max(12, Math.min(w, h) * 0.022) * sc;
+    x.font = "600 " + ffs + "px Tahoma, 'Segoe UI', Arial, sans-serif";
+    x.fillStyle = "rgba(60,60,60,0.75)";
+    x.fillText(footText, c.width/2, c.height - ffs*0.6);
+  }
+  return new Promise(r => c.toBlob(b => b.arrayBuffer().then(r), "image/png"));
+}
+
+async function generate(opts){
+  const {slug, srcDir, name, phone, wm, foot} = opts;
+  const res = await fetch(srcDir + "/" + slug + ".pdf");
+  if (!res.ok) throw new Error("مش لاقي ملف الكتاب");
+  const doc = await PDFLib.PDFDocument.load(await res.arrayBuffer());
+  const wmText = wm || [name, phone].filter(Boolean).join(" · ");
+  const footText = foot ? [name, phone].filter(Boolean).join(" · ") : "";
+  const cache = {}, pages = doc.getPages();
+  for (let i = 0; i < pages.length; i++){
+    const p = pages[i], {width, height} = p.getSize(), key = Math.round(width) + "x" + Math.round(height);
+    if (!cache[key]) cache[key] = await doc.embedPng(await makeStamp(width, height, wmText, footText));
+    p.drawImage(cache[key], {x:0, y:0, width, height});
+    $("status").textContent = "جاري التجهيز… " + (i+1) + " / " + pages.length;
+    if (i % 4 === 3) await new Promise(r => setTimeout(r));
+  }
+  doc.setTitle("دفتر - " + name); doc.setAuthor("دفتر");
+  return new Blob([await doc.save()], {type:"application/pdf"});
+}
+
+$("go").onclick = async () => {
+  const name = $("name").value.trim(), phone = toWestern($("phone").value.trim());
+  if (!name) { $("status").textContent = "اكتب اسم العميل الأول"; return; }
+  const slug = $("book").value, bookName = $("book").selectedOptions[0].textContent;
+  $("go").disabled = true; $("result").style.display = "none"; $("status").textContent = "جاري التحميل…";
+  try {
+    outBlob = await generate({slug, srcDir: $("src").value, name, phone, wm: $("wm").value.trim(), foot: $("foot").checked});
+    outName = "دفتر - " + bookName + " - " + name + ".pdf";
+    $("status").textContent = "الملف جاهز ✅ (" + (outBlob.size/1048576).toFixed(1) + " MB)";
+    $("result").style.display = "block";
+    if (!(navigator.canShare && navigator.canShare({files:[new File([outBlob], "x.pdf", {type:"application/pdf"})]}))) $("share").style.display = "none";
+  } catch (e) { $("status").textContent = "حصل خطأ: " + e.message; }
+  $("go").disabled = false;
+};
+$("dl").onclick = () => {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(outBlob); a.download = outName;
+  document.body.appendChild(a); a.click(); a.remove();
+};
+$("share").onclick = async () => {
+  try { await navigator.share({files:[new File([outBlob], outName, {type:"application/pdf"})]}); } catch (e) {}
+};
+
+// test hook
+if (location.hash === "#test"){
+  generate({slug:"farm", srcDir:"books", name:"أحمد محمد", phone:"01012345678", wm:"", foot:true}).then(async b => {
+    const buf = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i=0;i<buf.length;i+=32768) s += String.fromCharCode.apply(null, buf.subarray(i,i+32768));
+    const pre = document.createElement("pre"); pre.id = "out"; pre.textContent = btoa(s); document.body.appendChild(pre);
+  }).catch(e => { document.body.insertAdjacentHTML("beforeend", "<pre id=err>"+e+"</pre>"); });
+}
+</script>
+</body>
+</html>
