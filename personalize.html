@@ -37,7 +37,7 @@
 <header><img src="assets/logo.png" alt="دفتر"></header>
 <div class="wrap">
   <h1>تجهيز نسخة للعميل</h1>
-  <p class="sub">اختار الكتاب، اكتب بيانات العميل، ويطلعلك ملف PDF جاهز عليه اسمه ورقمه وعلامة مائية على كل صفحة — نص أو صورة (لوجو).</p>
+  <p class="sub">اختار الكتاب، اكتب بيانات العميل، ويطلعلك ملف PDF جاهز عليه اسمه ورقمه في شريط ملوّن تحت كل صفحة، وعلامة مائية نص أو صورة (لوجو).</p>
   <label for="book">الكتاب</label>
   <select id="book">
     <option value="farm">حيوانات المزرعة</option>
@@ -68,7 +68,13 @@
       <option value="0.25">واضحة</option>
     </select>
   </div>
-  <label class="chk"><input type="checkbox" id="foot" checked> اكتب الاسم والرقم في سطر أسفل كل صفحة</label>
+  <label class="chk"><input type="checkbox" id="foot" checked> شريط ملوّن أسفل كل صفحة فيه الاسم والرقم</label>
+  <label for="band">لون الشريط</label>
+  <select id="band">
+    <option value="#FF6B57" selected>كورال (لون دفتر)</option>
+    <option value="#2A9D8F">تركواز</option>
+    <option value="#2D3142">كحلي</option>
+  </select>
   <label for="src">النسخة</label>
   <select id="src"><option value="books">الكتاب الكامل</option><option value="samples">العينة</option></select>
   <button id="go">جهّز الملف</button>
@@ -85,7 +91,7 @@ const $ = id => document.getElementById(id);
 const AR = "٠١٢٣٤٥٦٧٨٩", toWestern = s => s.replace(/[٠-٩]/g, d => AR.indexOf(d));
 let outBlob = null, outName = "", wmImg = null;
 
-function makeStamp(w, h, wmText, footText, imgEl, opacity){
+function makeStamp(w, h, wmText, name, phone, imgEl, opacity, bandColor){
   // Render Arabic-safe text (or the uploaded logo) with the browser's own shaping, then embed as PNG.
   const sc = 1.5, c = document.createElement("canvas");
   c.width = Math.round(w*sc); c.height = Math.round(h*sc);
@@ -114,27 +120,38 @@ function makeStamp(w, h, wmText, footText, imgEl, opacity){
     }
     x.restore();
   }
-  if (footText){
-    x.textAlign = "center"; x.textBaseline = "middle"; x.direction = "rtl";
-    const ffs = Math.max(12, Math.min(w, h) * 0.022) * sc;
-    x.font = "600 " + ffs + "px Tahoma, 'Segoe UI', Arial, sans-serif";
-    x.fillStyle = "rgba(60,60,60,0.75)";
-    x.fillText(footText, c.width/2, c.height - ffs*0.6);
+  if (bandColor){
+    // Coloured strip at the bottom, like study handouts: name on the right, number on the left.
+    const bh = c.height * 0.055, mid = c.height - bh/2;
+    x.save();
+    x.fillStyle = bandColor;
+    x.fillRect(0, c.height - bh, c.width, bh);
+    x.fillStyle = "#fff"; x.textBaseline = "middle"; x.direction = "rtl";
+    const fs = bh * 0.46, pad = c.width * 0.045;
+    if (phone){
+      x.textAlign = "left";
+      x.font = "600 " + (fs*0.9) + "px Tahoma, 'Segoe UI', Arial, sans-serif";
+      x.fillText(phone, pad, mid);
+    }
+    x.textAlign = "right";
+    x.font = "700 " + fs + "px Tahoma, 'Segoe UI', Arial, sans-serif";
+    x.fillText(name, c.width - pad, mid);
+    x.restore();
   }
   return new Promise(r => c.toBlob(b => b.arrayBuffer().then(r), "image/png"));
 }
 
 async function generate(opts){
-  const {slug, srcDir, name, phone, wm, foot, img, opacity} = opts;
+  const {slug, srcDir, name, phone, wm, foot, img, opacity, band} = opts;
   const res = await fetch(srcDir + "/" + slug + ".pdf");
   if (!res.ok) throw new Error("مش لاقي ملف الكتاب");
   const doc = await PDFLib.PDFDocument.load(await res.arrayBuffer());
   const wmText = wm || [name, phone].filter(Boolean).join(" · ");
-  const footText = foot ? [name, phone].filter(Boolean).join(" · ") : "";
+  const bandColor = foot ? (band || "#FF6B57") : null;
   const cache = {}, pages = doc.getPages();
   for (let i = 0; i < pages.length; i++){
     const p = pages[i], {width, height} = p.getSize(), key = Math.round(width) + "x" + Math.round(height);
-    if (!cache[key]) cache[key] = await doc.embedPng(await makeStamp(width, height, wmText, footText, img || null, opacity || 0.15));
+    if (!cache[key]) cache[key] = await doc.embedPng(await makeStamp(width, height, wmText, name, phone, img || null, opacity || 0.15, bandColor));
     p.drawImage(cache[key], {x:0, y:0, width, height});
     $("status").textContent = "جاري التجهيز… " + (i+1) + " / " + pages.length;
     if (i % 4 === 3) await new Promise(r => setTimeout(r));
@@ -173,7 +190,7 @@ $("go").onclick = async () => {
   const slug = $("book").value, bookName = $("book").selectedOptions[0].textContent;
   $("go").disabled = true; $("result").style.display = "none"; $("status").textContent = "جاري التحميل…";
   try {
-    outBlob = await generate({slug, srcDir: $("src").value, name, phone, wm: $("wm").value.trim(), foot: $("foot").checked, img: wmImg, opacity: parseFloat($("opacity").value) || 0.15});
+    outBlob = await generate({slug, srcDir: $("src").value, name, phone, wm: $("wm").value.trim(), foot: $("foot").checked, img: wmImg, opacity: parseFloat($("opacity").value) || 0.15, band: $("band").value});
     outName = "دفتر - " + bookName + " - " + name + ".pdf";
     $("status").textContent = "الملف جاهز ✅ (" + (outBlob.size/1048576).toFixed(1) + " MB)";
     $("result").style.display = "block";
@@ -196,7 +213,7 @@ if (location.hash === "#test" || location.hash === "#testimg"){
     if (location.hash === "#testimg"){
       img = new Image(); img.src = "assets/logo.png"; await img.decode();
     }
-    const b = await generate({slug:"farm", srcDir:"books", name:"أحمد محمد", phone:"01012345678", wm:"", foot:true, img, opacity:0.15});
+    const b = await generate({slug:"farm", srcDir:"books", name:"أحمد محمد", phone:"01012345678", wm:"", foot:true, img, opacity:0.15, band:"#FF6B57"});
     window.__pdf = b;
     const pre = document.createElement("pre"); pre.id = "out";
     pre.textContent = "PDF_OK " + b.size;
