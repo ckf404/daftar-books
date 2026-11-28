@@ -7,7 +7,15 @@ window.BOOKS = [
   {slug:"space", name:"رحلة إلى الفضاء"},
   {slug:"fruits", name:"فواكه وخضار"},
   {slug:"insects", name:"حشرات الحديقة"},
-  {slug:"letters", name:"حروف الهجاء"}
+  {slug:"letters", name:"حروف الهجاء"},
+  {slug:"tasis-letters", name:"تأسيس الحروف"},
+  {slug:"tasis-numbers", name:"تأسيس الأرقام"},
+  {slug:"tasis-lines", name:"تأسيس الخطوط"},
+  {slug:"tasis-shapes", name:"تأسيس الأشكال"},
+  {slug:"tasis-colors", name:"تأسيس الألوان"},
+  {slug:"tasis-opposites", name:"تأسيس الأضداد"},
+  {slug:"tasis-patterns", name:"كتاب الأنماط"},
+  {slug:"tasis-words", name:"كلماتي الأولى"}
 ];
 window.checkAvailable = async function(){
   await Promise.all(window.BOOKS.map(async b => {
