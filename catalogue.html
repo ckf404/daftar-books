@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دفتر — الكتب المتوفرة</title>
+<style>
+  :root{--coral:#FF6B57;--dark:#2D3142;--teal:#2A9D8F;--bg:#FAF6EF;--muted:#6B7280;--line:#E7E2D8;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#ddd;color:var(--dark);}
+  .tools{max-width:520px;margin:0 auto;padding:12px 12px 0;display:flex;gap:8px;flex-wrap:wrap}
+  .tools button,.tools a{flex:1;min-width:140px;text-align:center;text-decoration:none;padding:12px;border:none;border-radius:10px;font-size:15px;font-weight:700;font-family:inherit;color:#fff;background:var(--teal);cursor:pointer}
+  .tools a{background:var(--dark)}
+  .tip{max-width:520px;margin:6px auto 10px;padding:0 12px;font-size:12.5px;color:var(--muted)}
+  #sheet{max-width:520px;margin:0 auto 30px;background:var(--bg);padding:16px 14px 14px}
+  #sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  #sheet header img{height:46px}
+  #sheet header b{font-size:17px}
+  #grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .it{background:#fff;border-radius:10px;padding:5px;text-align:center;cursor:pointer;position:relative;border:1px solid var(--line)}
+  .it img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;display:block}
+  .it span{display:block;font-size:12.5px;font-weight:700;margin-top:4px}
+  .it.off{display:none}
+  #foot{margin-top:12px;background:var(--coral);color:#fff;text-align:center;border-radius:10px;padding:10px;font-weight:700;font-size:15px}
+  #status{text-align:center;color:var(--muted);font-size:13px;margin:8px}
+</style>
+</head>
+<body>
+<div class="tools"><button id="save">حفظ كصورة</button><a href="personalize.html">تجهيز نسخة لعميل</a></div>
+<p class="tip">دوس على أي كتاب عشان تشيله من الصورة (لو مش عايز تعرضه). بعدين خد سكرين أو "حفظ كصورة".</p>
+<div id="sheet">
+  <header><img src="assets/logo.png" alt="دفتر"><b>كتب التلوين المتوفرة</b></header>
+  <div id="grid"></div>
+  <div id="foot">للطلب: <span id="num">01092977623</span></div>
+</div>
+<div id="status"></div>
+<script src="books.js"></script>
+<script>
+const grid = document.getElementById("grid");
+checkAvailable().then(list => {
+  list.forEach(b => {
+    const d = document.createElement("div"); d.className = "it";
+    d.innerHTML = '<img src="assets/covers/' + b.slug + '.jpg" alt=""><span>' + b.name + '</span>';
+    d.onclick = () => d.classList.toggle("off");
+    grid.appendChild(d);
+  });
+  document.getElementById("status").textContent = list.length + " كتب متوفرة";
+});
+function load(src){return new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src;});}
+document.getElementById("save").onclick = async () => {
+  const items = [...grid.children].filter(e => !e.classList.contains("off"));
+  if (!items.length) return;
+  const W = 1080, pad = 50, gap = 28, cols = 3, cw = (W - pad*2 - gap*(cols-1)) / cols, ch = cw*4/3 + 60;
+  const rows = Math.ceil(items.length/cols), H = 200 + rows*(ch+gap) + 130;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  x.fillStyle = "#FAF6EF"; x.fillRect(0,0,W,H);
+  const logo = await load("assets/logo.png");
+  x.drawImage(logo, W-pad-200*logo.naturalWidth/logo.naturalHeight, 40, 200*logo.naturalWidth/logo.naturalHeight, 110);
+  x.fillStyle = "#2D3142"; x.direction = "rtl"; x.textAlign = "right"; x.textBaseline = "middle";
+  x.font = "700 44px Tahoma, Arial, sans-serif";
+  x.textAlign = "left"; x.fillText("كتب التلوين المتوفرة", pad, 95);
+  for (let i = 0; i < items.length; i++){
+    const col = i % cols, row = Math.floor(i/cols);
+    const px = W - pad - cw - col*(cw+gap), py = 200 + row*(ch+gap);
+    x.fillStyle = "#fff"; x.fillRect(px, py, cw, ch);
+    const im = await load(items[i].querySelector("img").src);
+    x.drawImage(im, px+8, py+8, cw-16, (cw-16)*4/3);
+    x.fillStyle = "#2D3142"; x.textAlign = "center"; x.font = "700 26px Tahoma, Arial, sans-serif";
+    x.fillText(items[i].querySelector("span").textContent, px+cw/2, py+8+(cw-16)*4/3+32);
+  }
+  x.fillStyle = "#FF6B57"; x.fillRect(pad, H-110, W-pad*2, 76);
+  x.fillStyle = "#fff"; x.textAlign = "center"; x.font = "700 38px Tahoma, Arial, sans-serif";
+  x.fillText("للطلب: " + document.getElementById("num").textContent, W/2, H-72);
+  c.toBlob(b => {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "daftar-catalogue.png";
+    document.body.appendChild(a); a.click(); a.remove();
+  }, "image/png");
+};
+</script>
+</body>
+</html>
