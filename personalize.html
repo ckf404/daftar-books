@@ -60,7 +60,7 @@
   </div>
   <a class="back" href="./">رجوع للكتب</a>
 </div>
-<script src="pdf-lib.min.js"></script><script></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script><script>window.PDFLib||document.write('<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"><\/script>')</script><script></script>
 <script>
 const $ = id => document.getElementById(id);
 const AR = "٠١٢٣٤٥٦٧٨٩", toWestern = s => s.replace(/[٠-٩]/g, d => AR.indexOf(d));
