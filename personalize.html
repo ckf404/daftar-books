@@ -31,6 +31,15 @@
   #imgname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   #imgclear{width:auto;margin:0;padding:8px 14px;background:#EDE8DE;color:var(--dark);font-size:13px;border-radius:9px;}
   #imgbox label{margin-top:10px;}
+  #books{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .bk{background:#fff;border:3px solid var(--line);border-radius:10px;padding:3px;text-align:center;cursor:pointer;position:relative}
+  .bk img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;display:block}
+  .bk span{display:block;font-size:11px;font-weight:700;line-height:1.3;margin-top:2px}
+  .bk.sel{border-color:var(--coral);background:#FFF1EE}
+  .bk.sel::after{content:"✓";position:absolute;top:4px;left:4px;background:var(--coral);color:#fff;width:20px;height:20px;border-radius:50%;font-size:13px;line-height:20px;font-weight:700}
+  .pickrow{display:flex;gap:8px;margin-top:8px}
+  .pickrow button,.pickrow a{flex:1;width:auto;margin:0;padding:9px;font-size:13px;border-radius:9px;background:#EDE8DE;color:var(--dark);text-align:center;text-decoration:none;font-weight:700}
+  #files{margin-top:10px}
 </style>
 </head>
 <body>
@@ -38,16 +47,10 @@
 <div class="wrap">
   <h1>تجهيز نسخة للعميل</h1>
   <p class="sub">اختار الكتاب، اكتب بيانات العميل، ويطلعلك ملف PDF جاهز عليه اسمه ورقمه في شريط ملوّن تحت كل صفحة، وعلامة مائية نص أو صورة (لوجو).</p>
-  <label for="book">الكتاب</label>
-  <select id="book">
-    <option value="farm">حيوانات المزرعة</option>
-    <option value="sea">تحت البحر</option>
-    <option value="dino">عالم الديناصورات</option>
-    <option value="cars">عربيات ومركبات</option>
-    <option value="space">رحلة إلى الفضاء</option>
-    <option value="fruits">فواكه وخضار</option>
-    <option value="insects">حشرات الحديقة</option>
-  </select>
+  <label>الكتب (دوس على الكتاب لاختياره، تقدر تختار أكتر من واحد)</label>
+  <div id="books"></div>
+  <div class="pickrow"><button type="button" id="all">اختيار الكل</button><button type="button" id="none">مسح الاختيار</button><a href="catalogue.html">الكتالوج</a></div>
+  <div class="hint" id="count"></div>
   <label for="name">اسم العميل</label>
   <input id="name" type="text" placeholder="مثال: أحمد محمد" autocomplete="off">
   <label for="phone">رقم العميل</label>
@@ -80,16 +83,33 @@
   <button id="go">جهّز الملف</button>
   <div id="status"></div>
   <div id="result">
-    <button id="share">إرسال على واتساب</button>
-    <button id="dl">تحميل الملف</button>
+    <button id="share">إرسال الكل على واتساب</button>
+    <button id="dl">تحميل كل الملفات</button>
+    <div id="files"></div>
   </div>
   <a class="back" href="./">رجوع للكتب</a>
 </div>
+<script src="books.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script><script>window.PDFLib||document.write('<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"><\/script>')</script><script></script>
 <script>
 const $ = id => document.getElementById(id);
 const AR = "٠١٢٣٤٥٦٧٨٩", toWestern = s => s.replace(/[٠-٩]/g, d => AR.indexOf(d));
-let outBlob = null, outName = "", wmImg = null;
+let outFiles = [], wmImg = null;
+const picked = new Set();
+function refreshCount(){ $("count").textContent = picked.size ? "مختار: " + picked.size + " كتاب" : "ما اخترتش كتاب لسه"; }
+checkAvailable().then(list => {
+  list.forEach(b => {
+    const d = document.createElement("div"); d.className = "bk" + (b.slug === "farm" ? " sel" : "");
+    if (b.slug === "farm") picked.add(b.slug);
+    d.innerHTML = '<img src="assets/covers/' + b.slug + '.jpg" alt=""><span>' + b.name + '</span>';
+    d.onclick = () => { d.classList.toggle("sel"); d.classList.contains("sel") ? picked.add(b.slug) : picked.delete(b.slug); refreshCount(); };
+    d.dataset.slug = b.slug; $("books").appendChild(d);
+  });
+  if (!picked.size && list[0]){ picked.add(list[0].slug); $("books").firstChild.classList.add("sel"); }
+  refreshCount();
+});
+$("all").onclick = () => { document.querySelectorAll(".bk").forEach(d => { d.classList.add("sel"); picked.add(d.dataset.slug); }); refreshCount(); };
+$("none").onclick = () => { document.querySelectorAll(".bk").forEach(d => d.classList.remove("sel")); picked.clear(); refreshCount(); };
 
 function makeStamp(w, h, wmText, name, phone, imgEl, opacity, bandColor){
   // Render Arabic-safe text (or the uploaded logo) with the browser's own shaping, then embed as PNG.
@@ -153,7 +173,7 @@ async function generate(opts){
     const p = pages[i], {width, height} = p.getSize(), key = Math.round(width) + "x" + Math.round(height);
     if (!cache[key]) cache[key] = await doc.embedPng(await makeStamp(width, height, wmText, name, phone, img || null, opacity || 0.15, bandColor));
     p.drawImage(cache[key], {x:0, y:0, width, height});
-    $("status").textContent = "جاري التجهيز… " + (i+1) + " / " + pages.length;
+    $("status").textContent = (opts.label || "") + "جاري التجهيز… " + (i+1) + " / " + pages.length;
     if (i % 4 === 3) await new Promise(r => setTimeout(r));
   }
   doc.setTitle("دفتر - " + name); doc.setAuthor("دفتر");
@@ -187,23 +207,34 @@ $("imgclear").onclick = () => {
 $("go").onclick = async () => {
   const name = $("name").value.trim(), phone = toWestern($("phone").value.trim());
   if (!name) { $("status").textContent = "اكتب اسم العميل الأول"; return; }
-  const slug = $("book").value, bookName = $("book").selectedOptions[0].textContent;
-  $("go").disabled = true; $("result").style.display = "none"; $("status").textContent = "جاري التحميل…";
+  const slugs = BOOKS.filter(b => picked.has(b.slug));
+  if (!slugs.length) { $("status").textContent = "اختار كتاب واحد على الأقل"; return; }
+  $("go").disabled = true; $("result").style.display = "none"; $("status").textContent = "جاري التحميل…"; $("files").innerHTML = "";
+  outFiles = [];
   try {
-    outBlob = await generate({slug, srcDir: $("src").value, name, phone, wm: $("wm").value.trim(), foot: $("foot").checked, img: wmImg, opacity: parseFloat($("opacity").value) || 0.15, band: $("band").value});
-    outName = "دفتر - " + bookName + " - " + name + ".pdf";
-    $("status").textContent = "الملف جاهز ✅ (" + (outBlob.size/1048576).toFixed(1) + " MB)";
+    for (let k = 0; k < slugs.length; k++){
+      const bk = slugs[k];
+      const blob = await generate({slug: bk.slug, srcDir: $("src").value, name, phone, wm: $("wm").value.trim(), foot: $("foot").checked, img: wmImg, opacity: parseFloat($("opacity").value) || 0.15, band: $("band").value, label: "(" + (k+1) + "/" + slugs.length + ") " + bk.name + " ", });
+      const fname = "دفتر - " + bk.name + " - " + name + ".pdf";
+      outFiles.push({blob, name: fname});
+      const row = document.createElement("button"); row.type = "button"; row.style.background = "#EDE8DE"; row.style.color = "#2D3142";
+      row.textContent = "تحميل: " + bk.name + " (" + (blob.size/1048576).toFixed(1) + " MB)";
+      row.onclick = () => save(blob, fname); $("files").appendChild(row);
+    }
+    $("status").textContent = "جاهز ✅ " + outFiles.length + " ملف";
     $("result").style.display = "block";
-    if (!(navigator.canShare && navigator.canShare({files:[new File([outBlob], "x.pdf", {type:"application/pdf"})]}))) $("share").style.display = "none";
+    const t = outFiles.map(f => new File([f.blob], f.name, {type:"application/pdf"}));
+    if (!(navigator.canShare && navigator.canShare({files:t}))) $("share").style.display = "none"; else $("share").style.display = "";
   } catch (e) { $("status").textContent = "حصل خطأ: " + e.message; }
   $("go").disabled = false;
 };
-$("dl").onclick = () => {
-  const a = document.createElement("a"); a.href = URL.createObjectURL(outBlob); a.download = outName;
+function save(blob, name){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
-};
+}
+$("dl").onclick = async () => { for (const f of outFiles){ save(f.blob, f.name); await new Promise(r => setTimeout(r, 400)); } };
 $("share").onclick = async () => {
-  try { await navigator.share({files:[new File([outBlob], outName, {type:"application/pdf"})]}); } catch (e) {}
+  try { await navigator.share({files: outFiles.map(f => new File([f.blob], f.name, {type:"application/pdf"}))}); } catch (e) {}
 };
 
 // test hook: #test (text watermark) or #testimg (logo from assets/logo.png as watermark)
